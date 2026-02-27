@@ -1,0 +1,229 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deep Research Agent</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .fade-in {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center min-h-screen text-gray-800">
+
+    <!-- Header -->
+    <header class="w-full bg-white shadow-sm py-4 mb-8">
+        <div class="container mx-auto px-4 flex justify-between items-center">
+            <h1 class="text-xl font-bold text-blue-600 tracking-tight">Deep Research Agent</h1>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 flex-grow flex flex-col items-center w-full max-w-4xl">
+
+        <!-- Search Section -->
+        <div id="search-container" class="w-full max-w-2xl text-center mt-10 transition-all duration-500">
+            <h2 class="text-3xl md:text-4xl font-extrabold mb-6 text-gray-900">What do you want to research?</h2>
+            <div class="relative">
+                <input type="text" id="query-input"
+                    class="w-full p-4 pl-6 pr-12 rounded-full border border-gray-300 shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent text-lg transition-shadow"
+                    placeholder="Enter a topic..."
+                    onkeydown="if(event.key === 'Enter') startResearch()">
+                <button onclick="startResearch()"
+                    class="absolute right-2 top-1/2 transform -translate-y-1/2 bg-blue-600 text-white p-2 rounded-full hover:bg-blue-700 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Loading Section -->
+        <div id="loading-container" class="hidden w-full max-w-2xl text-center mt-10 fade-in">
+            <div class="flex justify-center mb-4">
+                <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            </div>
+            <h3 class="text-xl font-semibold text-gray-700" id="loading-text">Starting research...</h3>
+            <p class="text-gray-500 mt-2">This usually takes about 10-20 seconds.</p>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results-container" class="hidden w-full mt-8 fade-in pb-10">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-900">Research Results</h3>
+                <button onclick="resetSearch()" class="px-4 py-2 bg-gray-200 hover:bg-gray-300 rounded text-gray-800 font-medium transition-colors">New Search</button>
+            </div>
+            <div id="results-list" class="space-y-6">
+                <!-- Results will be injected here -->
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="w-full py-6 text-center text-gray-500 text-sm mt-auto">
+        &copy; 2025 Deep Research Agent. Built with FastAPI & Tailwind.
+    </footer>
+
+    <script>
+        const searchContainer = document.getElementById('search-container');
+        const loadingContainer = document.getElementById('loading-container');
+        const resultsContainer = document.getElementById('results-container');
+        const resultsList = document.getElementById('results-list');
+        const loadingText = document.getElementById('loading-text');
+        const queryInput = document.getElementById('query-input');
+        let msgInterval;
+
+        async function startResearch() {
+            const query = queryInput.value.trim();
+            if (!query) return;
+
+            // UI Transition
+            searchContainer.classList.add('hidden');
+            loadingContainer.classList.remove('hidden');
+            resultsContainer.classList.add('hidden');
+            resultsList.innerHTML = '';
+
+            // Loading text animation simulation
+            const loadingMessages = [
+                "Searching the web...",
+                "Found potential sources...",
+                "Reading content...",
+                "Extracting key information...",
+                "Finalizing results..."
+            ];
+            let msgIndex = 0;
+            loadingText.innerText = loadingMessages[0];
+
+            if (msgInterval) clearInterval(msgInterval);
+
+            msgInterval = setInterval(() => {
+                msgIndex++;
+                if(msgIndex < loadingMessages.length) {
+                    loadingText.innerText = loadingMessages[msgIndex];
+                }
+            }, 2500);
+
+            try {
+                const response = await fetch('/api/research', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ query: query }),
+                });
+
+                clearInterval(msgInterval);
+
+                if (!response.ok) {
+                    throw new Error(`Error: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+                displayResults(data);
+
+            } catch (error) {
+                clearInterval(msgInterval);
+                loadingContainer.classList.add('hidden');
+                alert("Failed to fetch research. Please try again.");
+                searchContainer.classList.remove('hidden');
+                console.error(error);
+            }
+        }
+
+        function displayResults(data) {
+            loadingContainer.classList.add('hidden');
+            resultsContainer.classList.remove('hidden');
+
+            if (!data || data.length === 0) {
+                resultsList.innerHTML = '<div class="text-center text-gray-600">No results found.</div>';
+                return;
+            }
+
+            resultsList.innerHTML = ''; // Clear previous results
+
+            data.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = "bg-white rounded-lg shadow-md p-6 border border-gray-100 transition hover:shadow-lg";
+
+                const expandedId = `content-${index}`;
+                const btnId = `btn-${index}`;
+                const previewId = `preview-${index}`;
+
+                // Truncate content for preview
+                const contentText = item.content || "No content available.";
+                const previewContent = contentText.length > 300 ? contentText.substring(0, 300) + "..." : contentText;
+
+                // Create content HTML safely
+                const contentHtml = `
+                    <div class="flex flex-col md:flex-row md:items-start md:justify-between mb-4">
+                        <div>
+                            <h4 class="text-xl font-bold text-gray-800 mb-1">
+                                <a href="${item.url}" target="_blank" class="hover:text-blue-600 hover:underline transition-colors">${item.title || "No Title"}</a>
+                            </h4>
+                            <p class="text-sm text-green-700 truncate max-w-xl font-mono">${item.url}</p>
+                        </div>
+                    </div>
+
+                    <div class="mb-4 bg-yellow-50 p-3 rounded border-l-4 border-yellow-300">
+                        <p class="text-gray-700 text-sm italic">"${item.snippet || "No snippet available."}"</p>
+                    </div>
+
+                    <div class="prose max-w-none text-gray-800">
+                        <p id="${previewId}">${previewContent}</p>
+                        <div id="${expandedId}" class="hidden mt-4 pt-4 border-t border-gray-100 whitespace-pre-wrap text-sm leading-relaxed bg-gray-50 p-4 rounded h-64 overflow-y-auto font-mono text-xs text-gray-700 shadow-inner">${contentText}</div>
+                    </div>
+
+                    <button onclick="toggleContent('${index}')" id="${btnId}"
+                        class="mt-4 text-blue-600 font-semibold hover:text-blue-800 text-sm flex items-center focus:outline-none">
+                        <span>Read Full Content</span>
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 ml-1 transform transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                        </svg>
+                    </button>
+                `;
+
+                card.innerHTML = contentHtml;
+                resultsList.appendChild(card);
+            });
+        }
+
+        window.toggleContent = function(index) {
+            const contentDiv = document.getElementById(`content-${index}`);
+            const btn = document.getElementById(`btn-${index}`);
+            const preview = document.getElementById(`preview-${index}`);
+            const btnText = btn.querySelector('span');
+            const btnIcon = btn.querySelector('svg');
+
+            if (contentDiv.classList.contains('hidden')) {
+                contentDiv.classList.remove('hidden');
+                preview.classList.add('hidden');
+                btnText.innerText = "Show Less";
+                btnIcon.classList.add('rotate-180');
+            } else {
+                contentDiv.classList.add('hidden');
+                preview.classList.remove('hidden');
+                btnText.innerText = "Read Full Content";
+                btnIcon.classList.remove('rotate-180');
+            }
+        }
+
+        window.resetSearch = function() {
+            resultsContainer.classList.add('hidden');
+            searchContainer.classList.remove('hidden');
+            queryInput.value = '';
+            queryInput.focus();
+        }
+    </script>
+</body>
+</html>
